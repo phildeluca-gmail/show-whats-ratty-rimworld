@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <packageId>phildeluca.showwhatstattered</packageId>
+  <name>Ketjak's Show What's Tattered</name>
+  <author>Ketjak</author>
+  <supportedVersions>
+    <li>1.5</li>
+  </supportedVersions>
+  <description>Scaffold only - this mod has no behaviour yet, and none is designed. Folders created 2026-09-04 on an explicit order for folders only. The ask is recorded as RW-Wishlist.md entry 8 at umbrella level; nothing there is a go-ahead.</description>
+  <!-- No modDependencies yet. Add the Harmony block here (copy it from
+       DoNotBeLazy/About/About.xml) if and when this mod actually patches
+       something - declaring a dependency it does not use is noise. -->
+</ModMetaData>
