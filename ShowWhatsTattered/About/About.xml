@@ -6,8 +6,18 @@
   <supportedVersions>
     <li>1.5</li>
   </supportedVersions>
-  <description>Scaffold only - this mod has no behaviour yet, and none is designed. Folders created 2026-09-04 on an explicit order for folders only. The ask is recorded as RW-Wishlist.md entry 8 at umbrella level; nothing there is a go-ahead.</description>
-  <!-- No modDependencies yet. Add the Harmony block here (copy it from
-       DoNotBeLazy/About/About.xml) if and when this mod actually patches
-       something - declaring a dependency it does not use is noise. -->
+  <description>Expands the "Tattered apparel" alert. Hovering it lists, under each pawn the game names, every worn item below 50% hit points, marked "tattered" (below 20%) or "frayed", with its condition as a percent. Left-clicking the alert also opens a small panel with the same list, where each pawn's name is a button that jumps to and selects that pawn.</description>
+  <modDependencies>
+    <li>
+      <packageId>brrainz.harmony</packageId>
+      <displayName>Harmony</displayName>
+      <steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+    </li>
+  </modDependencies>
+  <loadAfter>
+    <li>brrainz.harmony</li>
+  </loadAfter>
+  <!-- Two Harmony postfixes: Alert_Thought.GetExplanation and Alert.OnClick.
+       swt-architecture.md sections 4 and 7.1. Documents live in the umbrella
+       folder prefixed swt-, never here. -->
 </ModMetaData>
