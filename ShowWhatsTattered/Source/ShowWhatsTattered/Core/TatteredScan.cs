@@ -100,7 +100,7 @@ namespace ShowWhatsTattered.Core
 
         public static string ItemText(Item item)
         {
-            return item.Apparel.LabelNoParenthesisCap + " - " + (item.Tattered ? "tattered" : "frayed")
+            return item.Apparel.LabelNoParenthesisCap + " - " + (item.Tattered ? "ratty" : "frayed")
                 + ", " + (item.Ratio * 100f).ToString("F0") + "%";
         }
 

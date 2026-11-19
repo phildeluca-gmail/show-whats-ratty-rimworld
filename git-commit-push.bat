@@ -4,7 +4,7 @@
 :: Stage, commit, and push this repository.
 :: Double-click to run.
 ::
-:: Repo: https://github.com/phildeluca-gmail/show-whats-tattered-rimworld  (not yet created on GitHub as of 2026-10-19)
+:: Repo: https://github.com/phildeluca-gmail/show-whats-ratty-rimworld  (not yet created on GitHub as of 2026-10-19)
 ::
 :: Based on git-commit-generic.bat from the Do Not Be Lazy repo, with
 :: one addition: it pulls (rebase) before pushing, so a change made on
