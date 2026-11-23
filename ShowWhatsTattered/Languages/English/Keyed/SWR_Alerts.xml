@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+
+  <AlertTatteredApparel>Ratty apparel</AlertTatteredApparel>
+  <AlertTatteredApparelDesc>These colonists are wearing ratty apparel, which is making them sad:\n{0}\n\nGet them some apparel that isn't so badly damaged.\n\nYou can tailor apparel at a crafting spot or tailoring table, or buy it from traders.</AlertTatteredApparelDesc>
+
+</LanguageData>

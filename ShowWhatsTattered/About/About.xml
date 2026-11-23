@@ -6,7 +6,7 @@
   <supportedVersions>
     <li>1.5</li>
   </supportedVersions>
-  <description>Expands the vanilla tattered apparel alert. Hovering it lists, under each pawn the game names, every worn item below 50% hit points, marked "ratty" (below 20%) or "frayed", with its condition as a percent. Left-clicking the alert also opens a small panel with the same list, where each pawn's name is a button that jumps to and selects that pawn.</description>
+  <description>Expands the vanilla tattered apparel alert. Hovering it lists, under each pawn the game names, every worn item below 50% hit points, marked "ratty" (below 20%) or "frayed", with its condition as a percent. Left-clicking the alert also opens a small panel with the same list, where each pawn's name is a button that jumps to and selects that pawn. Each listed item has a Drop button, and "Replace all ratty apparel" sends every listed pawn to wear a better item of the same kind from storage.</description>
   <modDependencies>
     <li>
       <packageId>brrainz.harmony</packageId>

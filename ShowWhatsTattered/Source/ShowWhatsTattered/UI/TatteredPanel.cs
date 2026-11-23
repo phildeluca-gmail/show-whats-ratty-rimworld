@@ -57,7 +57,13 @@ namespace ShowWhatsTattered.UI
             Widgets.Label(new Rect(inRect.x, inRect.y, inRect.width - 30f, 32f), "Ratty apparel");
             Text.Font = GameFont.Small;
 
-            Rect outRect = new Rect(inRect.x, inRect.y + 36f, inRect.width, inRect.height - 36f);
+            // Replace all ratty apparel: one Wear job per item that has a better same-kind replacement.
+            if (Widgets.ButtonText(new Rect(inRect.x, inRect.y + 36f, inRect.width, 28f), "Replace all ratty apparel"))
+            {
+                RattyReplace.Press(entries);
+            }
+
+            Rect outRect = new Rect(inRect.x, inRect.y + 68f, inRect.width, inRect.height - 68f);
             // One row per pawn name, one per item, one per pawn for the Drop all button.
             float height = entries.Count * RowH * 2f + TatteredScan.ItemCount(entries) * RowH;
             Rect viewRect = new Rect(0f, 0f, outRect.width - 16f, height);
