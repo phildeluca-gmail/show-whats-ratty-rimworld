@@ -6,8 +6,9 @@ using Verse.AI;
 namespace ShowWhatsTattered.Core
 {
     // "Replace all ratty apparel" (swr-architecture.md section 12). For each
-    // pawn the panel lists, finds an apparel of the SAME ThingDef, same or better
-    // quality, better condition and not itself ratty/frayed, and gives the pawn the
+    // pawn the panel lists, finds an apparel that fills the same slot as the ratty
+    // item (cannot be worn together with it), any kind or quality, with a higher
+    // hit point percent (user's answers "yes", 2026-11-25), and gives the pawn the
     // vanilla Wear job. Vanilla JobDriver_Wear drops the worn item that conflicts
     // with the new one (TryUnequipSomething / Pawn_ApparelTracker.Wear, decompiled
     // 2026-11-21), so no separate remove job is needed. No Harmony patch.
@@ -27,12 +28,11 @@ namespace ShowWhatsTattered.Core
             return null;
         }
 
-        private static bool QualityOk(Apparel candidate, Apparel old)
+        // Hit point fraction; apparel without hit points never wears out, so it counts as whole.
+        private static float Ratio(Apparel a)
         {
-            QualityCategory oldQ;
-            if (!old.TryGetQuality(out oldQ)) return true;
-            QualityCategory newQ;
-            return candidate.TryGetQuality(out newQ) && newQ >= oldQ;
+            if (!a.def.useHitPoints || a.MaxHitPoints <= 0) return 1f;
+            return (float)a.HitPoints / (float)a.MaxHitPoints;
         }
 
         public static void Press(List<TatteredScan.Entry> entries)
@@ -52,6 +52,9 @@ namespace ShowWhatsTattered.Core
                 }
                 bool first = true;
                 bool any = false;
+                // Replacements already ordered for this pawn this press; a later one
+                // that cannot be worn with them would take them off again.
+                var ordered = new List<Apparel>();
                 foreach (TatteredScan.Item item in new List<TatteredScan.Item>(entries[i].Items))
                 {
                     Apparel old = item.Apparel;
@@ -63,7 +66,7 @@ namespace ShowWhatsTattered.Core
                         continue;
                     }
                     string why;
-                    Apparel best = FindReplacement(pawn, old, item.Ratio, claimed, out why);
+                    Apparel best = FindReplacement(pawn, old, item.Ratio, claimed, ordered, out why);
                     if (best == null)
                     {
                         itemsNone++;
@@ -72,18 +75,30 @@ namespace ShowWhatsTattered.Core
                         continue;
                     }
                     Job job = JobMaker.MakeJob(JobDefOf.Wear, best);
+                    // Tracked before the call: the job can start, and even end, inside it.
+                    WearJobTracker.Track(job);
                     if (pawn.jobs.TryTakeOrderedJob(job, JobTag.Misc, !first))
                     {
+                        string alsoOff = "";
+                        BodyDef body = pawn.RaceProps.body;
+                        foreach (Apparel w in pawn.apparel.WornApparel)
+                        {
+                            if (w != old && !ApparelUtility.CanWearTogether(w.def, best.def, body))
+                                alsoOff += (alsoOff.Length > 0 ? ", " : "") + w.LabelNoParenthesisCap;
+                        }
+                        if (alsoOff.Length > 0) Logger.Message("replace: wearing " + best.LabelNoParenthesisCap + " also takes off " + alsoOff);
                         first = false;
                         any = true;
                         claimed.Add(best);
+                        ordered.Add(best);
                         itemsOrdered++;
                         Logger.Message("replace ordered: " + pawn.LabelShort + " swaps " + old.LabelNoParenthesisCap
                             + " (" + (item.Ratio * 100f).ToString("F0") + "%) for " + best.LabelNoParenthesisCap
-                            + " (" + ((float)best.HitPoints / best.MaxHitPoints * 100f).ToString("F0") + "%)");
+                            + " (" + (Ratio(best) * 100f).ToString("F0") + "%)");
                     }
                     else
                     {
+                        WearJobTracker.Untrack(job);
                         itemsNone++;
                         Logger.Message("replace refused: the game refused the Wear job for " + pawn.LabelShort + " " + best.LabelNoParenthesisCap);
                     }
@@ -95,34 +110,37 @@ namespace ShowWhatsTattered.Core
         }
 
         // Best condition first, then nearest. Checks follow vanilla JobGiver_OptimizeApparel
-        // (policy filter, in storage, not forbidden, not burning, gender, biocoded,
+        // (policy filter, not forbidden, not burning, gender, biocoded,
         // HasPartsToWear, developmental stage, CanReserveAndReach) plus Pawn_ApparelTracker.Wear's
-        // PawnCanWear. Reason strings are summaries, not per candidate.
-        private static Apparel FindReplacement(Pawn pawn, Apparel old, float oldRatio, HashSet<Thing> claimed, out string why)
+        // PawnCanWear, and the float menu's EquipmentUtility.CanEquip (ideology role) and
+        // WouldReplaceLockedApparel. The map's Apparel group holds spawned things only, so
+        // worn items (this pawn's, another pawn's, a corpse's) are never candidates.
+        // Reason strings are summaries, not per candidate.
+        private static Apparel FindReplacement(Pawn pawn, Apparel old, float oldRatio, HashSet<Thing> claimed, List<Apparel> ordered, out string why)
         {
-            why = "none of that kind on the map";
+            why = "nothing for that slot on the map";
             ApparelPolicy policy = pawn.outfits.CurrentApparelPolicy;
             List<Thing> all = pawn.Map.listerThings.ThingsInGroup(ThingRequestGroup.Apparel);
             Apparel best = null;
             float bestRatio = -1f;
             float bestDist = float.MaxValue;
-            int sameDef = 0, healthy = 0, quality = 0, wearable = 0;
+            int sameSlot = 0, healthy = 0, wearable = 0;
+            BodyDef bodyDef = pawn.RaceProps.body;
             for (int i = 0; i < all.Count; i++)
             {
                 Apparel a = all[i] as Apparel;
-                if (a == null || a.def != old.def || a == old) continue;
-                sameDef++;
-                if (!a.def.useHitPoints) continue;
-                float ratio = (float)a.HitPoints / (float)a.MaxHitPoints;
-                if (ratio < ThoughtWorker_ApparelDamaged.MinForFrayed || ratio <= oldRatio) continue;
+                if (a == null || a == old || ApparelUtility.CanWearTogether(old.def, a.def, bodyDef)) continue;
+                sameSlot++;
+                float ratio = Ratio(a);
+                if (ratio <= oldRatio) continue;
                 healthy++;
-                if (!QualityOk(a, old)) continue;
-                quality++;
-                if (!policy.filter.Allows(a) || !a.IsInAnyStorage() || a.IsForbidden(pawn) || a.IsBurning()
+                if (!policy.filter.Allows(a) || a.IsForbidden(pawn) || a.IsBurning()
                     || (a.def.apparel.gender != Gender.None && a.def.apparel.gender != pawn.gender)
                     || (CompBiocodable.IsBiocoded(a) && !CompBiocodable.IsBiocodedFor(a, pawn))
                     || !ApparelUtility.HasPartsToWear(pawn, a.def)
                     || !a.PawnCanWear(pawn, true)
+                    || !EquipmentUtility.CanEquip(a, pawn)
+                    || pawn.apparel.WouldReplaceLockedApparel(a)
                     || !a.def.apparel.developmentalStageFilter.Has(pawn.DevelopmentalStage)
                     || !pawn.CanReserveAndReach(a, PathEndMode.OnCell, pawn.NormalMaxDanger()))
                 {
@@ -130,6 +148,10 @@ namespace ShowWhatsTattered.Core
                 }
                 wearable++;
                 if (claimed.Contains(a)) continue;
+                bool clashes = false;
+                for (int k = 0; k < ordered.Count && !clashes; k++)
+                    clashes = !ApparelUtility.CanWearTogether(a.def, ordered[k].def, bodyDef);
+                if (clashes) continue;
                 float dist = a.Position.DistanceToSquared(pawn.Position);
                 if (ratio > bestRatio || (ratio == bestRatio && dist < bestDist))
                 {
@@ -138,12 +160,11 @@ namespace ShowWhatsTattered.Core
                     bestDist = dist;
                 }
             }
-            if (best == null && sameDef > 0)
+            if (best == null && sameSlot > 0)
             {
-                if (healthy == 0) why = sameDef + " of that kind, none in good condition (above 50% and better than the worn one)";
-                else if (quality == 0) why = healthy + " in good condition, all lower quality than the worn one";
-                else if (wearable == 0) why = quality + " of same quality, none usable (policy, storage, forbidden, unreachable or reserved)";
-                else why = wearable + " usable, all already given to other pawns this press";
+                if (healthy == 0) why = sameSlot + " for that slot, none with a higher percent than the worn one";
+                else if (wearable == 0) why = healthy + " with a higher percent, none usable (policy, forbidden, role, locked apparel, unreachable or reserved)";
+                else why = wearable + " usable, all already given to a pawn this press or clashing with this pawn's other replacements";
             }
             return best;
         }
