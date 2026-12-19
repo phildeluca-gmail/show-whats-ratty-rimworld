@@ -19,9 +19,10 @@ namespace ShowWhatsTattered.UI
         private string closeReason = "closed by player";
         private const float RowH = 24f;
         private const float DropW = 56f;
-        private const int RebuildFrames = 30;
+        // Real seconds between live rescans; a scan reads every colonist's worn apparel.
+        private const float RebuildSeconds = 0.5f;
         private List<TatteredScan.Entry> cached;
-        private int cachedFrame;
+        private float cachedTime;
 
         public TatteredPanel(Alert_TatteredApparel alert)
         {
@@ -39,11 +40,12 @@ namespace ShowWhatsTattered.UI
 
         public override void DoWindowContents(Rect inRect)
         {
-            // Rescan at most every RebuildFrames frames (DoWindowContents runs per GUI event).
-            if (cached == null || Time.frameCount - cachedFrame >= RebuildFrames)
+            // Rescan at most every RebuildSeconds of real time (DoWindowContents runs per GUI
+            // event, and real time keeps the panel updating while the game is paused).
+            if (cached == null || Time.realtimeSinceStartup - cachedTime >= RebuildSeconds)
             {
-                cached = TatteredScan.Scan(alert);
-                cachedFrame = Time.frameCount;
+                cached = TatteredScan.ScanLive();
+                cachedTime = Time.realtimeSinceStartup;
             }
             List<TatteredScan.Entry> entries = cached;
             if (entries.Count == 0)
@@ -61,6 +63,7 @@ namespace ShowWhatsTattered.UI
             if (Widgets.ButtonText(new Rect(inRect.x, inRect.y + 36f, inRect.width, 28f), "Replace all ratty apparel"))
             {
                 RattyReplace.Press(entries);
+                cached = null; // rebuild the list on the next draw
             }
 
             Rect outRect = new Rect(inRect.x, inRect.y + 68f, inRect.width, inRect.height - 68f);

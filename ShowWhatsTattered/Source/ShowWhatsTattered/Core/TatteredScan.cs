@@ -45,12 +45,31 @@ namespace ShowWhatsTattered.Core
             {
                 return result;
             }
+            return Build(pawns, false);
+        }
+
+        // The panel's list: the same pawns and rules as the alert, but read live.
+        // The alert's list comes from each pawn's mood thoughts, which the game
+        // recalculates on its own schedule and not while paused, so a replaced
+        // item would stay listed. This reads the same source list the alert
+        // does (free colonists on maps, in caravans and in transit, not
+        // suspended) and the worn apparel directly; a pawn for whom the thought
+        // is nullified (as the alert skips) is left out. Copied: the game reuses it.
+        public static List<Entry> ScanLive()
+        {
+            var pawns = new List<Pawn>(PawnsFinder.AllMapsCaravansAndTravelingTransportPods_Alive_FreeColonists_NoSuspended);
+            return Build(pawns, true);
+        }
+
+        private static List<Entry> Build(List<Pawn> pawns, bool live)
+        {
+            var result = new List<Entry>();
             // The game's list is reused and can hold a pawn twice.
             var seen = new HashSet<Pawn>();
             for (int i = 0; i < pawns.Count; i++)
             {
                 Pawn p = pawns[i];
-                if (p == null || p.apparel == null || !seen.Add(p))
+                if (p == null || p.Dead || p.Destroyed || p.apparel == null || !seen.Add(p))
                 {
                     continue;
                 }
@@ -80,6 +99,11 @@ namespace ShowWhatsTattered.Core
                     }
                 }
                 if (entry.Items.Count == 0)
+                {
+                    continue;
+                }
+                // Checked last: only for a pawn with a listed item, as the alert does.
+                if (live && (p.needs == null || p.needs.mood == null || ThoughtUtility.ThoughtNullified(p, ThoughtDefOf.ApparelDamaged)))
                 {
                     continue;
                 }
