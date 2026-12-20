@@ -27,6 +27,7 @@ namespace ShowWhatsTattered.Patches
             {
                 return;
             }
+            // LOCKED (swr H3) - passed 5x in play 2026-12-19; do not change without the user's explicit order.
             Find.WindowStack.Add(new TatteredPanel(alert));
             Core.Logger.Message("panel opened (" + entries.Count + " pawns, " + TatteredScan.ItemCount(entries) + " items)");
         }
