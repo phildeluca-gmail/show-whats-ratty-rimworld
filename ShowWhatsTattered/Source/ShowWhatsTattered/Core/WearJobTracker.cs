@@ -5,9 +5,11 @@ using Verse.AI;
 
 namespace ShowWhatsTattered.Core
 {
-    // Logs the end and reason of each Wear job this mod issued (Q86 A86.7), and
-    // once per press a summary line when the last of its jobs has ended
-    // (swr-architecture.md section 13).
+    // Logs the end and reason of each removal job this mod issued, and once per
+    // press a summary line when the last of its jobs has ended
+    // (swr-architecture.md sections 13 and 14). Also makes the pawn's next
+    // clothing check due when its item comes off. The class names are older
+    // than the job they track; the saved game names WearJobTrackerGC.
     // Order 2026-11-25: patch only public methods, which change least between
     // RimWorld updates. Three public Pawn_JobTracker methods cover every end:
     // EndCurrentJob (job finished, failed, cancelled), StopAll (stop everything)
@@ -15,7 +17,7 @@ namespace ShowWhatsTattered.Core
     // job; skipped when the old job is only suspended, i.e. resumeCurJobAfterwards
     // and a suspendable def).
     // Each prefix logs before the call because CleanupCurrentJob nulls curJob.
-    // A Wear job still queued when the queue is cleared, or whose pawn dies or
+    // A job still queued when the queue is cleared, or whose pawn dies or
     // despawns, ends on private paths; WearJobTrackerGC finds those on a slow
     // tick (the job is neither current nor queued any more) and ends them there.
     public static class WearJobTracker
@@ -25,7 +27,6 @@ namespace ShowWhatsTattered.Core
             public Press Press;
             public Pawn Pawn;
             public Apparel Old;
-            public Apparel New;
         }
 
         private class Press
@@ -46,10 +47,10 @@ namespace ShowWhatsTattered.Core
             current = new Press { Id = nextPressId++ };
         }
 
-        public static void Track(Job job, Pawn pawn, Apparel old, Apparel replacement)
+        public static void Track(Job job, Pawn pawn, Apparel old)
         {
             if (job == null || current == null) return;
-            pending[job.loadID] = new Pending { Press = current, Pawn = pawn, Old = old, New = replacement };
+            pending[job.loadID] = new Pending { Press = current, Pawn = pawn, Old = old };
             current.Open++;
         }
 
@@ -98,6 +99,13 @@ namespace ShowWhatsTattered.Core
             Finish(p, condition.ToString());
         }
 
+        // JobGiver_OptimizeApparel only looks for clothes once this tick has passed, and
+        // after finding nothing waits 6000 to 9000 ticks. Same write as Pawn_MindState.Notify_OutfitChanged.
+        public static void MakeClothingCheckDue(Pawn pawn)
+        {
+            if (pawn.mindState != null) pawn.mindState.nextApparelOptimizeTick = Find.TickManager.TicksGame;
+        }
+
         // Slow check from WearJobTrackerGC: a tracked job that is neither the pawn's
         // current job nor in its queue ended on a path no prefix sees.
         public static void SweepLost()
@@ -134,31 +142,25 @@ namespace ShowWhatsTattered.Core
             return false;
         }
 
-        // Finished means the replacement is worn and the ratty item is off, whatever the condition says.
+        // Finished means the item is off, whatever the condition says (no storage for it ends the job early).
         private static void Finish(Pending p, string condition)
         {
             Pawn pawn = p.Pawn;
             string who = pawn != null ? pawn.LabelShort : "?";
-            string newLabel = p.New != null ? p.New.LabelNoParenthesisCap : "?";
             string oldLabel = p.Old != null ? p.Old.LabelNoParenthesisCap : "?";
-            bool wearsNew = pawn != null && pawn.apparel != null && p.New != null && pawn.apparel.WornApparel.Contains(p.New);
-            bool wearsOld = pawn != null && pawn.apparel != null && p.Old != null && pawn.apparel.WornApparel.Contains(p.Old);
-            bool finished = wearsNew && !wearsOld;
-            string result;
-            if (finished) result = "finished";
-            else if (wearsNew) result = "NOT finished: wears " + newLabel + " but still wears " + oldLabel;
-            else result = "NOT finished: " + condition;
-            Logger.Message("replace Wear job ended (press #" + p.Press.Id + "): " + who + " " + oldLabel + " -> " + newLabel
-                + " - " + result + " (" + condition + ")");
+            bool finished = pawn != null && pawn.apparel != null && p.Old != null && !pawn.apparel.WornApparel.Contains(p.Old);
+            if (finished && !pawn.Dead) MakeClothingCheckDue(pawn);
+            Logger.Message("replace removal job ended (press #" + p.Press.Id + "): " + who + " " + oldLabel
+                + " - " + (finished ? "taken off" : "NOT taken off") + " (" + condition + ")");
 
             Press press = p.Press;
             press.Open--;
             if (finished) press.Finished++;
-            else press.NotFinished.Add(who + " " + newLabel + " (" + condition + ")");
+            else press.NotFinished.Add(who + " " + oldLabel + " (" + condition + ")");
             if (press.Open <= 0 && press != current)
             {
                 Logger.Message("replace press #" + press.Id + " ended: " + press.Finished + " of "
-                    + (press.Finished + press.NotFinished.Count) + " Wear jobs finished"
+                    + (press.Finished + press.NotFinished.Count) + " items taken off"
                     + (press.NotFinished.Count > 0 ? "; not finished: " + string.Join(", ", press.NotFinished.ToArray()) : ""));
             }
         }
@@ -171,7 +173,7 @@ namespace ShowWhatsTattered.Core
             if (press == null || press.Open > 0) return;
             int total = press.Finished + press.NotFinished.Count;
             if (total == 0) return;
-            Logger.Message("replace press #" + press.Id + " ended: " + press.Finished + " of " + total + " Wear jobs finished"
+            Logger.Message("replace press #" + press.Id + " ended: " + press.Finished + " of " + total + " items taken off"
                 + (press.NotFinished.Count > 0 ? "; not finished: " + string.Join(", ", press.NotFinished.ToArray()) : ""));
         }
     }

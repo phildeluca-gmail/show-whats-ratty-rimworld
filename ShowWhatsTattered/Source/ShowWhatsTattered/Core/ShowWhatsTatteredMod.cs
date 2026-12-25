@@ -24,12 +24,12 @@ namespace ShowWhatsTattered.Core
             bool explanationOk = TryPatch(harmony, explanation, typeof(Patches.TatteredExplanationPatch));
             bool clickOk = TryPatch(harmony, onClick, typeof(Patches.AlertClickPatch));
 
-            // Public Pawn_JobTracker methods only; together they see every Wear job end.
+            // Public Pawn_JobTracker methods only; together they see every removal job end.
             int endCount = 0;
             endCount += TryPrefix(harmony, "EndCurrentJob", "EndPrefix");
             endCount += TryPrefix(harmony, "StopAll", "StopAllPrefix");
             endCount += TryPrefix(harmony, "StartJob", "StartJobPrefix");
-            Logger.Message("Wear job end log (Pawn_JobTracker EndCurrentJob, StopAll, StartJob): " + endCount + " of 3 applied"
+            Logger.Message("Replace job end log (Pawn_JobTracker EndCurrentJob, StopAll, StartJob): " + endCount + " of 3 applied"
                 + (endCount == 3 ? "." : " - FAILED, some replace job endings will not be logged."));
 
             Logger.Message("Loaded. Tooltip patch (Alert_Thought.GetExplanation): "

@@ -59,7 +59,7 @@ namespace ShowWhatsTattered.UI
             Widgets.Label(new Rect(inRect.x, inRect.y, inRect.width - 30f, 32f), "Ratty apparel");
             Text.Font = GameFont.Small;
 
-            // Replace all ratty apparel: one Wear job per item that has a better same-kind replacement.
+            // Replace all ratty apparel: each listed pawn takes the items off and the game dresses them.
             if (Widgets.ButtonText(new Rect(inRect.x, inRect.y + 36f, inRect.width, 28f), "Replace all ratty apparel"))
             {
                 RattyReplace.Press(entries);
